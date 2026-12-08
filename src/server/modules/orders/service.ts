@@ -25,7 +25,7 @@ import {
 	type BillingEntry,
 	groupOpenOrders,
 } from "~/server/domain/orders/open-orders";
-import type { Member } from "~/server/lib/authz";
+import { type Member, ROLES } from "~/server/lib/authz";
 import { ActionError } from "~/server/lib/define-action";
 import { NotFoundError } from "~/server/lib/domain-error";
 import type { TenantScope } from "~/server/lib/tenant-scope";
@@ -51,7 +51,7 @@ export const createOrderSchema = z.object({
 	targetUserName: z.string().optional(),
 });
 
-/** Books a drink for the caller, or (Admin) for another member. */
+/** Books a drink for the caller, or (Getränkewart, Admin) for another member. */
 export async function createOrder(
 	tenant: TenantScope,
 	user: Member,
@@ -69,13 +69,13 @@ export async function createOrder(
 	const isFaxe = user.roles.includes("Faxe");
 	const bookingFor = isFaxe ? "AHV" : orderData.bookingFor;
 
-	// Admin booking: only admins may book for somebody else.
+	// Only the Getränkewart and admins may book for somebody else.
 	const isBookingForOther =
 		!!orderData.targetUserId && orderData.targetUserId !== adminId;
 	if (isBookingForOther) {
-		if (!user.roles.includes("Admin")) {
+		if (!ROLES.getraenke.some((role) => user.roles.includes(role))) {
 			throw new ActionError(
-				"Nur Admins dürfen für andere Mitglieder buchen",
+				"Nur Getränkewart und Admins dürfen für andere Mitglieder buchen",
 				"FORBIDDEN",
 			);
 		}

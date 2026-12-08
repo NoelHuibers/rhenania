@@ -127,11 +127,12 @@ describe("createOrder", () => {
 		expect(await tenantDb().select().from(orders)).toHaveLength(0);
 	});
 
-	test("only admins may book for someone else", async () => {
+	test("only the Getränkewart and admins may book for someone else", async () => {
 		await createTenant();
 		const member = await createUser();
 		const other = await createUser({ name: "Other" });
 		const admin = await createUser({ name: "Admin", roles: ["Admin"] });
+		const wart = await createUser({ name: "Wart", roles: ["Getränkewart"] });
 		const drink = await createDrink();
 		const forOther = {
 			...baseOrder,
@@ -141,16 +142,27 @@ describe("createOrder", () => {
 		};
 
 		signInAs(member);
-		expect((await createOrder(forOther)).ok).toBe(false);
+		expect(await createOrder(forOther)).toMatchObject({
+			ok: false,
+			code: "FORBIDDEN",
+		});
+		expect(await tenantDb().select().from(orders)).toHaveLength(0);
 
+		signInAs(wart);
+		expect((await createOrder(forOther)).ok).toBe(true);
 		signInAs(admin);
 		expect((await createOrder(forOther)).ok).toBe(true);
-		const [row] = await tenantDb().select().from(orders);
-		expect(row).toMatchObject({
-			userId: other.id,
-			bookedByAdminId: admin.id,
-			bookedByAdminName: "Admin",
-		});
+
+		const rows = await tenantDb().select().from(orders);
+		expect(
+			rows.map((r) => [r.userId, r.bookedByAdminId, r.bookedByAdminName]),
+		).toEqual(
+			expect.arrayContaining([
+				[other.id, wart.id, "Wart"],
+				[other.id, admin.id, "Admin"],
+			]),
+		);
+		expect(rows).toHaveLength(2);
 	});
 
 	test("Faxe orders are always booked to AHV", async () => {

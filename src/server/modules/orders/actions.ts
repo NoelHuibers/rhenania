@@ -16,7 +16,7 @@ import * as orders from "./service";
 
 export type { MyOrder, MyOrdersPage, MyOrdersQuery } from "./service";
 
-/** Books a drink for the caller, or (Admin) for another member. */
+/** Books a drink for the caller, or (Getränkewart, Admin) for another member. */
 export const createOrder = defineAction(
 	{
 		schema: z.tuple([orders.createOrderSchema]),
